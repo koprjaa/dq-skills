@@ -56,6 +56,32 @@ CREATE INDEX ix_ref_mcode   ON REF_UIRADR_MERGED (MCODE_FUZZY);
 The normalisation recipe (must be identical on both sides): remove diacritics, lowercase, remove everything
 except letters and digits, join the parts with a fixed separator.
 
+MySQL has no built-in function for removing diacritics (an accent-insensitive collation only compares, it
+does not change the string), so create one once per database. It covers Czech, Slovak and German letters;
+extend both strings by the same characters for other languages. In PostgreSQL use `unaccent(x)` from the
+`unaccent` extension, in DuckDB `strip_accents(x)`.
+
+```sql
+DELIMITER //
+CREATE FUNCTION replaceDiacritics(s VARCHAR(1000) CHARACTER SET utf8mb4)
+  RETURNS VARCHAR(1000) CHARACTER SET utf8mb4
+  DETERMINISTIC NO SQL
+BEGIN
+  -- the two strings map character to character, so they must have the same length
+  DECLARE src VARCHAR(64) CHARACTER SET utf8mb4 DEFAULT 'áäčďéěíĺľňóôöŕřšťúůüýžÁÄČĎÉĚÍĹĽŇÓÔÖŔŘŠŤÚŮÜÝŽ';
+  DECLARE dst VARCHAR(64) CHARACTER SET utf8mb4 DEFAULT 'aacdeeillnooorrstuuuyzAACDEEILLNOOORRSTUUUYZ';
+  DECLARE i INT DEFAULT 1;
+  WHILE s IS NOT NULL AND i <= CHAR_LENGTH(src) DO
+    SET s = REPLACE(s, SUBSTRING(src, i, 1), SUBSTRING(dst, i, 1));
+    SET i = i + 1;
+  END WHILE;
+  RETURN s;
+END //
+DELIMITER ;
+
+SELECT replaceDiacritics('Žluťoučký kůň, Třeboň');  -- Zlutoucky kun, Trebon
+```
+
 ```sql
 -- registry side
 UPDATE REF_UIRADR_MERGED SET MCODE_FUZZY = MD5(replaceDiacritics(LOWER(TRIM(CONCAT(
