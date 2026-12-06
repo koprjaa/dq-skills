@@ -7,7 +7,7 @@ Claude Code skills for auditing and cleaning data quality in SQL databases.
 
 Based on the course 4IZ562 Data Quality Management at Prague University of Economics and Business.
 
-## Skills
+## What it does
 
 Run them in this order.
 
