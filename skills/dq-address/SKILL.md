@@ -91,10 +91,11 @@ UPDATE REF_UIRADR_MERGED SET MCODE_FUZZY = MD5(replaceDiacritics(LOWER(TRIM(CONC
   CASE WHEN mcast IS NOT NULL AND TRIM(obec) <> '' THEN CONCAT(' - ',TRIM(mcast))
        WHEN mcast IS NOT NULL                      THEN TRIM(mcast) ELSE '' END )))));
 
--- operations side
+-- operations side: the house numbers split off by dq-parser, joined exactly as on the registry side
 UPDATE PARTY_ADDRESS SET ADDR_FMCODE = MD5(replaceDiacritics(LOWER(TRIM(CONCAT(
-  COALESCE(ADDR_ZIP_STD,''),'_', COALESCE(TRIM(ADDR_STREET_STD),''),'_',
-  COALESCE(TRIM(ADDR_CITY_STD),'') )))));
+  COALESCE(ADDR_ZIP_STD,''),'_', COALESCE(TRIM(ADDR_STREET_STD),''), COALESCE(TRIM(ADDR_NUM1_STD),''),
+  CASE WHEN NULLIF(TRIM(ADDR_NUM2_STD),'') IS NOT NULL THEN CONCAT('/',TRIM(ADDR_NUM2_STD)) ELSE '' END,
+  '_', COALESCE(TRIM(ADDR_CITY_STD),'') )))));
 
 UPDATE PARTY_ADDRESS a INNER JOIN REF_UIRADR_MERGED b ON b.MCODE_FUZZY = a.ADDR_FMCODE
 SET a.ADDR_CODE = b.adresa_kod;

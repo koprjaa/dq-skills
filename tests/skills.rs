@@ -268,3 +268,39 @@ fn every_skill_is_a_pipeline_step_or_the_entry_point() {
         .collect();
     assert_all("not listed in PIPELINE", bad);
 }
+
+fn skill_file(name: &str, file: &str) -> String {
+    fs::read_to_string(skills_dir().join(name).join(file))
+        .unwrap()
+        .replace("\r\n", "\n")
+}
+
+/// The SQL statement that starts at `marker`, up to its closing semicolon.
+fn statement<'a>(text: &'a str, marker: &str) -> &'a str {
+    let start = text
+        .find(marker)
+        .unwrap_or_else(|| panic!("{marker} not found"));
+    let len = text[start..].find(';').unwrap();
+    &text[start..start + len]
+}
+
+/// A match code joins only when both sides hash the same string. The registry side hashes the house
+/// numbers, so the operations side has to hash the numbers dq-parser split off the street.
+#[test]
+fn the_match_code_hashes_the_house_number_on_both_sides() {
+    let text = skill_file("dq-address", "SKILL.md");
+    let registry = statement(&text, "SET MCODE_FUZZY");
+    let operations = statement(&text, "SET ADDR_FMCODE");
+    let mut bad = Vec::new();
+    for (side, sql, cols) in [
+        ("registry", registry, ["cisdom_hod", "cisor_hod"]),
+        ("operations", operations, ["ADDR_NUM1_STD", "ADDR_NUM2_STD"]),
+    ] {
+        bad.extend(
+            cols.iter()
+                .filter(|c| !sql.contains(*c))
+                .map(|c| format!("{side} side without {c}")),
+        );
+    }
+    assert_all("match code", bad);
+}
