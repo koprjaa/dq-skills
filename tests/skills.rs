@@ -337,3 +337,24 @@ fn birth_number_derivations_decode_every_month_offset() {
     }
     assert_all("birth number month", bad);
 }
+
+/// MySQL's default collation ignores case and accents, so `LIKE 'Ą%'` also finds every name starting
+/// with A, and an "exact" match also counts `ing.` against `Ing.`.
+#[test]
+fn exact_comparisons_use_a_binary_collation() {
+    let text = skill_file("dq-validator", "references/checks-sql.md");
+    let mut bad: Vec<String> = text
+        .lines()
+        .filter(|l| l.contains("LIKE '") && !l.is_ascii() && !l.contains("utf8mb4_bin"))
+        .map(|l| l.trim().to_owned())
+        .collect();
+    let exact = text
+        .split("AS exact_match")
+        .next()
+        .and_then(|before| before.rsplit("SUM(EXISTS").next())
+        .unwrap_or_default();
+    if !exact.contains("utf8mb4_bin") {
+        bad.push("exact_match".to_owned());
+    }
+    assert_all("comparison in the default collation", bad);
+}

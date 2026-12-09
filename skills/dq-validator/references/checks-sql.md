@@ -138,7 +138,9 @@ SELECT COUNT(*) FROM PART_PARTY WHERE PARTY_FNAME REGEXP '^([A-Za-zÀ-ž] )+[A-Z
 
 -- encoding error: digits inside a name, a foreign character at the start
 SELECT PARTY_LNAME, COUNT(*) FROM PART_PARTY
-WHERE PARTY_LNAME REGEXP '[0-9]' OR PARTY_LNAME LIKE 'Ą%' GROUP BY 1 ORDER BY 2 DESC;
+WHERE PARTY_LNAME REGEXP '[0-9]'
+   OR CONVERT(PARTY_LNAME USING utf8mb4) COLLATE utf8mb4_bin LIKE 'Ą%'  -- default collation: Ą = A
+GROUP BY 1 ORDER BY 2 DESC;
 
 -- padding from char(n) + spelling variants of the title
 SELECT LENGTH(PARTY_TITBEF) len, LENGTH(TRIM(PARTY_TITBEF)) len_trim,
@@ -149,8 +151,9 @@ GROUP BY 1,2,3 ORDER BY freq DESC LIMIT 20;
 -- match against the reference dictionary: exact vs. after normalisation
 SELECT COUNT(*) rows_with_title,
   SUM(EXISTS (SELECT 1 FROM REF_TITBEF r
-       WHERE CONVERT(TRIM(r.VALUE) USING utf8mb4) = CONVERT(TRIM(p.PARTY_TITBEF) USING utf8mb4)))
-    AS exact_match,
+       WHERE CONVERT(TRIM(r.VALUE) USING utf8mb4) COLLATE utf8mb4_bin =
+             CONVERT(TRIM(p.PARTY_TITBEF) USING utf8mb4) COLLATE utf8mb4_bin))
+    AS exact_match,                                -- _bin: the default collation ignores case
   SUM(EXISTS (SELECT 1 FROM REF_TITBEF r
        WHERE LOWER(REPLACE(CONVERT(TRIM(r.VALUE) USING utf8mb4),'.','')) =
              LOWER(REPLACE(CONVERT(TRIM(p.PARTY_TITBEF) USING utf8mb4),'.',''))))
