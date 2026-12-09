@@ -304,3 +304,36 @@ fn the_match_code_hashes_the_house_number_on_both_sides() {
     }
     assert_all("match code", bad);
 }
+
+/// The raw PARTY_RC may keep its slash (LENGTH 11), which turns a 2005 birth into 1905. dq-standardizer
+/// puts the slash-free, checksum-validated value into PARTY_RC_STD, so derivations read that.
+#[test]
+fn birth_number_derivations_read_the_standardised_value() {
+    let text = skill_file("dq-imputer", "SKILL.md");
+    let bad: Vec<String> = text
+        .split("```")
+        .skip(1)
+        .step_by(2)
+        .flat_map(str::lines)
+        .filter(|l| l.replace("PARTY_RC_STD", "").contains("PARTY_RC"))
+        .map(|l| l.trim().to_owned())
+        .collect();
+    assert_all("derived from the raw birth number", bad);
+}
+
+/// RC_VALID accepts the month with +50 (women) and +20 (since 2004, also +70). Subtracting only 50
+/// leaves months like 23, and in strict mode one such row aborts the whole UPDATE.
+#[test]
+fn birth_number_derivations_decode_every_month_offset() {
+    let text = skill_file("dq-imputer", "SKILL.md");
+    let dob = statement(&text, "SET PARTY_DOFBIRTH_STD = STR_TO_DATE");
+    let gender = statement(&text, "SET PARTY_GENDER_STD");
+    let mut bad = Vec::new();
+    if !(dob.contains(", 50)") && dob.contains("> 20 THEN 20")) {
+        bad.push("date of birth: month without the 50 and 20 offsets removed".to_owned());
+    }
+    if !gender.contains("> 50 THEN 'F'") {
+        bad.push("gender: women are every month above 50".to_owned());
+    }
+    assert_all("birth number month", bad);
+}
